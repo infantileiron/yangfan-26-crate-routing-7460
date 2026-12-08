@@ -1,0 +1,145 @@
+{
+  "title": "青篓周转·折叠生鲜筐返仓分线",
+  "subtitle": "结合返仓称重、锁扣回弹及表面检测，把周转筐分派装筐、洗筐和五金复检线。",
+  "team": "青篓周转运营仓，12 人轮班接收市场退回的多规格折叠周转筐",
+  "workflow": "退筐先称重再由夹具测锁扣回弹。操作员用三张手工记号表分派洗筐、待装筐和锁扣台。",
+  "pain_points": [
+    "轻污和湿筐可能具有相同总重。",
+    "磨损锁扣在角载不均时才出现回弹异常。",
+    "不确定样本进入任何自动队列都会造成返流。"
+  ],
+  "upstream": "退筐称重偏差、视觉残留评分、锁扣回弹、角载差与质检抽样真值。",
+  "downstream": "返仓领班获得三条线的筐编号、需人工复核编号和置信度。",
+  "labels": {
+    "datasets": "返仓筐检测批",
+    "runs": "筐体自动分线",
+    "results": "分线与复核结果",
+    "handoff": "返仓分线配载单",
+    "input": "退筐检测 CSV",
+    "action": "返仓分类"
+  },
+  "algorithm": "极端随机树多分类与低置信度复核",
+  "method": "用标注参考筐训练固定 seed 的 ExtraTreesClassifier，各树随机选择可用特征与切分阈值，再以类别概率集平均。仅在留出筐计算宏 F1 与各类召回。待处理筐的最高类别概率低于阈值就进入人工复核，分类保留概率依据。",
+  "seed_name": "青篓_周转筐回库台架_2026-11-29.csv",
+  "scenario": [
+    "06:40 收到 240 标注筐、75 留出筐和 7 待分线筐。",
+    "06:55 导入质检台与视觉读数。",
+    "07:00 以 0.72 概率门槛提交分线。",
+    "07:02 检查三类的独立留出召回。",
+    "07:10 确认 QL-P01 叠放、QL-P02 清洗、QL-P03 锁扣维修。",
+    "07:15 下载分线单并将待确认筐放到人工复测台。"
+  ],
+  "columns": [
+    {
+      "key": "sample_id",
+      "label": "样本编号",
+      "type": "text"
+    },
+    {
+      "key": "split",
+      "label": "阶段",
+      "type": "text",
+      "choices": [
+        "参考",
+        "留出",
+        "待处理"
+      ]
+    },
+    {
+      "key": "mass_delta",
+      "label": "相对空筐增重（克）",
+      "type": "number",
+      "min": -80,
+      "max": 1200
+    },
+    {
+      "key": "residue",
+      "label": "残留评分",
+      "type": "number",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "key": "rebound",
+      "label": "锁扣回弹（毫米）",
+      "type": "number",
+      "min": 0,
+      "max": 20
+    },
+    {
+      "key": "corner_gap",
+      "label": "四角受载极差（毫米）",
+      "type": "number",
+      "min": 0,
+      "max": 20
+    },
+    {
+      "key": "track",
+      "label": "人工分线",
+      "type": "text",
+      "choices": [
+        "可叠放",
+        "先清洗",
+        "锁扣返修"
+      ],
+      "optional": true
+    }
+  ],
+  "parameter": {
+    "key": "confidence",
+    "label": "自动分线置信阈值",
+    "default": 0.72,
+    "min": 0.34,
+    "max": 1,
+    "step": 0.01,
+    "description": "分派概率不足时送人工复测台。"
+  },
+  "result_columns": [
+    {
+      "key": "sample_id",
+      "label": "样本编号"
+    },
+    {
+      "key": "prediction",
+      "label": "模型类别"
+    },
+    {
+      "key": "confidence",
+      "label": "最高概率"
+    },
+    {
+      "key": "decision",
+      "label": "分线"
+    }
+  ],
+  "chart": {
+    "key": "confidence",
+    "label": "最高概率"
+  },
+  "verification": {
+    "path": "/api/domain/return-lanes/{run_id}",
+    "assertions": [
+      {
+        "sample_id": "QL-P01",
+        "key": "decision",
+        "value": "可叠放"
+      },
+      {
+        "sample_id": "QL-P02",
+        "key": "decision",
+        "value": "先清洗"
+      },
+      {
+        "sample_id": "QL-P03",
+        "key": "decision",
+        "value": "锁扣返修"
+      },
+      {
+        "sample_id": "QL-P01",
+        "key": "confidence",
+        "min": 0.8,
+        "max": 1
+      }
+    ]
+  }
+}
