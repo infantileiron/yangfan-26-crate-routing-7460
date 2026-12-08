@@ -2,10 +2,11 @@
 from src.models.account import Account
 from src.models.audit import Event
 from src.models.dataset import Dataset
+from src.models.forecast import Forecast
 from src.models.review import Review
 from src.models.run import Run
 
-SCHEMA = (Account, Dataset, Run, Review, Event)
+SCHEMA = (Account, Dataset, Run, Review, Event, Forecast)
 
 
 def migrate(engine):
